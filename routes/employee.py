@@ -19,14 +19,21 @@ def generate_employee_code():
 @router.post("/", status_code=201)
 def create_employee(payload: EmployeeCreate, db: Session = Depends(get_db), user=Depends(get_current_user)):
     if db.query(Employee).filter(Employee.email == payload.email).first():
-        raise HTTPException(status_code=400, detail="Employee email already exists")
-    
+        raise HTTPException(status_code=400, detail={"error": "Employee email already exists"})
+
+    # Validate required fields
+    if not payload.name:
+        raise HTTPException(status_code=422, detail={"error": "Employee name is required"})
+
+    if not payload.email:
+        raise HTTPException(status_code=422, detail={"error": "Employee email is required"})
+
     # Create unique employee code
     employee_code = generate_employee_code()
     join_date = date.today()
 
     # Create Employee instance with dynamic employee_code
-    employee = Employee(employee_code=employee_code, date_joined=join_date, **payload.dict())
+    employee = Employee(employee_code=employee_code, date_joined=join_date, **payload.model_dump())
 
     db.add(employee)
     db.commit()

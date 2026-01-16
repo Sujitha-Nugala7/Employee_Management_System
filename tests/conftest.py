@@ -1,6 +1,8 @@
 """
 Pytest configuration and shared fixtures for test suite
 """
+import os
+from dotenv import load_dotenv
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -8,19 +10,17 @@ from sqlalchemy.orm import sessionmaker
 from database import Base, get_db
 from main import app
 
-# Use SQLite for testing (in-memory database)
-SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"
+# Load environment variables from .env file
+load_dotenv()
 
-engine = create_engine(
-    SQLALCHEMY_TEST_DATABASE_URL, 
-    connect_args={"check_same_thread": False}
-)
+# Use DATABASE_URL from environment variables
+SQLALCHEMY_TEST_DATABASE_URL = os.getenv("DATABASE_URL")
 
+engine = create_engine(SQLALCHEMY_TEST_DATABASE_URL)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # Create test database tables once at startup
 Base.metadata.create_all(bind=engine)
-
 
 def override_get_db():
     """Override the database dependency for testing"""
@@ -30,25 +30,20 @@ def override_get_db():
     finally:
         db.close()
 
-
 app.dependency_overrides[get_db] = override_get_db
-
 
 @pytest.fixture(scope="function")
 def reset_db():
     """Clear database before and after each test"""
-    # Clear before test
     for table in reversed(Base.metadata.sorted_tables):
         with engine.begin() as conn:
             conn.execute(table.delete())
     
     yield
     
-    # Clear after test
     for table in reversed(Base.metadata.sorted_tables):
         with engine.begin() as conn:
             conn.execute(table.delete())
-
 
 @pytest.fixture
 def client():
@@ -60,8 +55,9 @@ def client():
 def test_user_credentials():
     """Provide test user credentials"""
     return {
-        "email": "testuser@example.com",
-        "password": "TestPassword123!"
+        "name": "Super User",
+        "email": "superuser@example.com",
+        "password": "SuperUser123!",
     }
 
 

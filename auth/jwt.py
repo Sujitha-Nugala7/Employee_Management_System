@@ -18,6 +18,9 @@ def create_refresh_token(data: dict):
 
 def verify_token(token: str):
     try:
-        return jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        decoded_token = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        if "type" not in decoded_token:
+            raise JWTError("Token type is missing")
+        return decoded_token
     except JWTError:
         return None

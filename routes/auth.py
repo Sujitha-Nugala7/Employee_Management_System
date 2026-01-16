@@ -12,9 +12,20 @@ router = APIRouter(prefix="/user", tags=["Auth"])
 @router.post("/signup")
 def signup(payload: UserCreate, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == payload.email).first():
-        raise HTTPException(status_code=400, detail="Email already exists")
+        raise HTTPException(status_code=400, detail={"error": "Email already exists"})
 
-    user = User(email=payload.email, hashed_password=hash_password(payload.password))
+    # Ensure all required fields are included
+    if not payload.name:
+        raise HTTPException(status_code=422, detail={"error": "Name is required"})
+
+    if not payload.password:
+        raise HTTPException(status_code=422, detail={"error": "Password is required"})
+
+    user = User(
+        name=payload.name,
+        email=payload.email,
+        hashed_password=hash_password(payload.password)
+    )
     db.add(user)
     db.commit()
 
@@ -33,11 +44,19 @@ def login(payload: Login, db: Session = Depends(get_db)):
     }
 
 @router.post("/refresh")
-def refresh(refresh_token: str):
-    payload = verify_token(refresh_token)
-    if not payload or payload.get("type") != "refresh":
-        raise HTTPException(status_code=401, detail="Invalid refresh token")
+def refresh(refresh_token: str, db: Session = Depends(get_db)):
+    try:
+        payload = verify_token(refresh_token)
+        if not payload or payload.get("type") != "refresh":
+            raise HTTPException(status_code=401, detail="Invalid refresh token")
 
-    return {
-        "access_token": create_access_token({"user_id": payload["user_id"]})
-    }
+        # Ensure the user exists in the database
+        user = db.query(User).filter(User.id == payload["user_id"]).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        return {
+            "access_token": create_access_token({"user_id": payload["user_id"]})
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail="Failed to refresh token")
